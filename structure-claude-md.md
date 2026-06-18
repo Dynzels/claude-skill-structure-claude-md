@@ -1,6 +1,6 @@
 ---
 name: structure-claude-md
-description: Sets up an optimized CLAUDE.md hierarchy for any project to maximize Claude Code context window efficiency. Use this skill whenever a user wants to organize or restructure their CLAUDE.md, split a large CLAUDE.md into multiple files, set up lazy-loading context for Claude Code, optimize how Claude loads project context, or create a multi-file documentation structure for AI assistance. Trigger on phrases like "optimize CLAUDE.md", "structure my claude instructions", "split CLAUDE.md", "lazy load context", "set up claude context files", "restructure claude docs", or any time the user mentions CLAUDE.md organization, context window optimization for AI, or wants Claude Code to load project rules more efficiently.
+description: Sets up an optimized CLAUDE.md hierarchy for any project to maximize Claude Code context window efficiency. Use this skill whenever a user wants to organize or restructure their CLAUDE.md, split a large CLAUDE.md into multiple files, set up lazy-loading context for Claude Code, optimize how Claude loads project context, or create a multi-file documentation structure for AI assistance. Trigger on phrases like "optimize CLAUDE.md", "structure my claude instructions", "split CLAUDE.md", "lazy load context", "set up claude context files", "restructure claude docs", "path-scoped rules", "feature context", "optimise mon CLAUDE.md", "structure mes instructions claude", "contexte par feature", or any time the user mentions CLAUDE.md organization, context window optimization for AI, or wants Claude Code to load project rules more efficiently.
 ---
 
 # Structure CLAUDE.md — Hierarchical Context for Claude Code
@@ -13,10 +13,16 @@ The solution: a hierarchy with selective loading.
 
 | File | When it loads |
 |------|---------------|
-| `CLAUDE.md` (root) | Always — keep it under 50 lines |
-| `backend/CLAUDE.md` | Only when Claude reads a file inside `backend/` |
-| `frontend/CLAUDE.md` | Only when Claude reads a file inside `frontend/` |
-| `.claude/rules/architecture.md` | Always (or scoped via `paths:` frontmatter) |
+| `CLAUDE.md` (root) | Always — keep under 50 lines |
+| `backend/CLAUDE.md` | When Claude reads any file in `backend/` |
+| `frontend/CLAUDE.md` | When Claude reads any file in `frontend/` |
+| `.claude/rules/*.md` (no frontmatter) | Always — reserve for cross-cutting rules only |
+| `.claude/rules/*.md` (with `globs:` frontmatter) | Only when Claude reads matching files — use for feature-specific rules |
+
+**Three loading tiers, in practice:**
+- **Always** → root + `.claude/rules/` files without frontmatter. Use sparingly: global anti-patterns, architecture conventions, role model.
+- **Directory-lazy** → subdirectory `CLAUDE.md` files. Load only when working in that layer.
+- **Path-lazy** → `.claude/rules/` files with `globs:` frontmatter. Load only when working on a specific feature or domain.
 
 **Hard rule**: never use `@import` in the root `CLAUDE.md` — imports always load at startup, defeating the purpose of lazy loading.
 
@@ -89,23 +95,46 @@ For each detected layer, create a focused file (< 80 lines) covering:
 - Existing routes/components/services (concise list)
 - What NOT to do in this layer specifically
 
-### `.claude/rules/architecture.md`
+### `.claude/rules/` — two loading modes
 
-Create `.claude/` and `.claude/rules/` if absent. Cover:
+**Always-loading** (no frontmatter): for rules that apply to every task, regardless of which file is being edited.
+Create `architecture.md` here. Cover:
 - Role/permission model (if applicable)
 - Data flow and visibility rules
 - Anti-patterns that cross layers
 - Infrastructure conventions
 - What never to do, globally
 
-Optional: add YAML frontmatter to scope loading to specific file patterns:
+**Path-scoped** (with `globs:` frontmatter): for rules relevant to a specific feature or domain.
+Create one file per domain when that domain has its own non-obvious conventions.
+
 ```yaml
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.js"
+globs:
+  - "**/search/**"
 ---
+# Search rules
+...
 ```
+
+> **Syntax note:** use `globs:` (not `paths:` — documented but unreliable per [Anthropic issue #17204](https://github.com/anthropics/claude-code/issues/17204)). Patterns starting with `*` or `{` must be quoted in YAML. Path-scoped rules only work at **project level** (`.claude/rules/`) — files in `~/.claude/rules/` with `globs:` are silently ignored.
+
+**Decision rule:** if a rule file would be useful for less than ~30% of typical tasks → scope it with `globs:`. If it contains global invariants or anti-patterns → keep it always-loading.
+
+If the project has meaningful dev commands or environment variables, also create `setup.md` (no frontmatter) — small, universally useful at session start.
+
+### Extending the hierarchy during active development
+
+While working on a feature, if you notice:
+- A pattern or constraint specific to a domain that doesn't exist in any rule file yet
+- A root or layer file approaching its line limit
+- A new significant module, layer, or subdirectory with its own conventions
+
+→ **Proactively suggest** creating a new scoped file rather than expanding an existing one. Name the file and its `globs:` scope in the suggestion. Do not wait to be asked.
+
+Examples:
+- New `backend/src/payments/` module → suggest `.claude/rules/payments.md` with `globs: ["**/payments/**"]`
+- New `mobile/` layer → suggest `mobile/CLAUDE.md` + pointer in root `CLAUDE.md`
 
 ---
 
@@ -154,6 +183,8 @@ Before finishing:
 - [ ] No `@import` in root `CLAUDE.md`
 - [ ] One subdirectory `CLAUDE.md` per major domain
 - [ ] Each sub-file contains only rules relevant to its domain
-- [ ] `.claude/rules/architecture.md` covers cross-layer conventions
+- [ ] `.claude/rules/architecture.md` exists and covers cross-layer conventions (always-loading)
+- [ ] `.claude/rules/setup.md` exists if the project has meaningful dev commands or env vars (always-loading)
+- [ ] Feature-specific rule files in `.claude/rules/` use `globs:` frontmatter (not `paths:`), with patterns quoted
 - [ ] No content from the original `CLAUDE.md` has been lost
 - [ ] Root file has a note reminding future Claude to create new `.md` files when new domains emerge

@@ -13,9 +13,10 @@ A hierarchy with selective loading:
 | File | When it loads |
 |------|---------------|
 | `CLAUDE.md` (root) | Always — kept under 50 lines |
-| `backend/CLAUDE.md` | Only when Claude reads a file inside `backend/` |
-| `frontend/CLAUDE.md` | Only when Claude reads a file inside `frontend/` |
-| `.claude/rules/architecture.md` | Always, or scoped via `paths:` frontmatter |
+| `backend/CLAUDE.md` | When Claude reads any file in `backend/` |
+| `frontend/CLAUDE.md` | When Claude reads any file in `frontend/` |
+| `.claude/rules/*.md` (no frontmatter) | Always — for cross-cutting rules |
+| `.claude/rules/*.md` (with `globs:` frontmatter) | Only when Claude reads matching files |
 
 This skill audits your project, detects your stack, and creates or reorganizes the CLAUDE.md hierarchy accordingly — without losing any of your existing rules.
 
@@ -105,14 +106,16 @@ After running the skill on a typical Node.js/SvelteKit project:
 
 ```
 my-project/
-├── CLAUDE.md                    ← ≤ 50 lines, pointers only, no @import
+├── CLAUDE.md                        ← ≤ 50 lines, pointers only, no @import
 ├── backend/
-│   └── CLAUDE.md                ← Fastify/Express/Django rules, DB patterns, auth
+│   └── CLAUDE.md                    ← Fastify/Express/Django rules, DB patterns, auth
 ├── frontend/
-│   └── CLAUDE.md                ← SvelteKit/React/Vue rules, components, state
+│   └── CLAUDE.md                    ← SvelteKit/React/Vue rules, components, state
 └── .claude/
     └── rules/
-        └── architecture.md      ← Roles, permissions, cross-layer anti-patterns
+        ├── architecture.md          ← Always loads: roles, cross-layer anti-patterns
+        ├── setup.md                 ← Always loads: dev commands, env vars
+        └── payments.md              ← Loads only for **/payments/** (globs: scoped)
 ```
 
 **Root `CLAUDE.md` (example output):**
@@ -152,9 +155,13 @@ The skill follows five steps:
 4. **Handle edge cases** — monorepos, single-directory projects, already-split hierarchies
 5. **Summarize** — explains what was created, what loads when, and how to extend the structure
 
-**Key rule encoded in the skill:**
-> `@import` in `CLAUDE.md` = **always loads** (eager, consumes context at every session).
-> Subdirectory `CLAUDE.md` = **lazy loads** (only when Claude works in that directory).
+**Key rules encoded in the skill:**
+> `@import` in root `CLAUDE.md` = **always loads** — never use it.
+> Subdirectory `CLAUDE.md` = **directory-lazy** — loads only when Claude works in that directory.
+> `.claude/rules/*.md` without frontmatter = **always loads** — reserve for cross-cutting rules.
+> `.claude/rules/*.md` with `globs:` frontmatter = **path-lazy** — loads only for matching files.
+
+> ⚠️ Use `globs:` (not `paths:`) in frontmatter — `paths:` is documented but unreliable. Patterns starting with `*` must be quoted: `"**/search/**"`. Path-scoped rules only work at project level, not in `~/.claude/rules/`.
 
 ## Compatibility
 
